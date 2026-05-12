@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>강화유니버스 2026 미션 데이터 대시보드</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Chart.js and DataLabels Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+    <style>
+        :root {
+            --primary: #0076C0; /* Logo Blue */
+            --secondary: #009A44; /* Logo Green */
+            --accent: #E32934; /* Logo Red */
+            --bg: #F7FAFC; /* Light gray-blue */
+            --card-bg: #FFFFFF;
+            --text-main: #2D3748;
+            --text-light: #718096;
+            --border: #E2E8F0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Pretendard', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+
+        header p {
+            color: var(--text-light);
+            font-size: 1.1rem;
+        }
+
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media(min-width: 992px) {
+            .dashboard-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: fadeInUp 0.8s ease-out backwards;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+        }
+
+        .card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .card h2 {
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Stats Cards */
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            animation: fadeIn 1s ease-out;
+        }
+        .stat-card {
+            color: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+            transition: transform 0.2s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .stat-card.red {
+            background: linear-gradient(135deg, var(--accent), #FF6B6B);
+            box-shadow: 0 4px 10px rgba(227, 41, 52, 0.3);
+        }
+        
+        .stat-card.green {
+            background: linear-gradient(135deg, var(--secondary), #51CF66);
+            box-shadow: 0 4px 10px rgba(0, 154, 68, 0.3);
+        }
+
+        .stat-card.blue {
+            background: linear-gradient(135deg, var(--primary), #339AF0);
+            box-shadow: 0 4px 10px rgba(0, 118, 192, 0.3);
+        }
+
+        .stat-card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            opacity: 0.9;
+        }
+
+        .stat-card .value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-top: 0.5rem;
+        }
+
+        /* Map styling */
+        #map {
+            height: 400px;
+            border-radius: 12px;
+            z-index: 1; /* Keep map below dropdowns */
+        }
+        
+        /* Chart container styling */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: white;
+            color: var(--text-main);
+            border-radius: 8px;
+            padding: 2px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.2);
+        }
+        /* Dynamic Border per Rank */
+        .popup-rank-1 .leaflet-popup-content-wrapper { border: 3px solid #805AD5; }
+        .popup-rank-2 .leaflet-popup-content-wrapper { border: 3px solid #D69E2E; }
+        .popup-rank-3 .leaflet-popup-content-wrapper { border: 3px solid #38A169; }
+        .popup-rank-4 .leaflet-popup-content-wrapper { border: 3px solid #3182CE; }
+        .popup-rank-5 .leaflet-popup-content-wrapper { border: 3px solid #DD6B20; }
+
+        .custom-popup .leaflet-popup-tip {
+            background: white;
+        }
+
+        .map-label {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid var(--primary);
+            border-radius: 4px;
+            font-weight: 600;
+            color: var(--text-main);
+            padding: 2px 6px;
+        }
+
+        .tag-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .tag-item {
+            background: #F1F3F5;
+            color: var(--primary);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            border: 1px solid #E9ECEF;
+        }
+
+        .formula-note {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            font-size: 0.85rem;
+            color: var(--text-light);
+            margin-top: 15px;
+            gap: 5px;
+        }
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            text-align: center;
+            vertical-align: middle;
+            margin: 0 4px;
+        }
+        .fraction .numerator {
+            border-bottom: 1px solid var(--text-light);
+            padding: 0 4px;
+        }
+        .fraction .denominator {
+            padding: 0 4px;
+        }
+        
+        .logo-container {
+            display: inline-flex;
+            gap: 2px;
+            vertical-align: middle;
+            margin-right: 15px;
+        }
+        .logo-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+        }
+        .logo-circle::after {
+            content: '';
+            position: absolute;
+            bottom: 6px;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: white;
+            box-shadow: 0 -6px 0 white;
+        }
+        .logo-circle.red { background-color: var(--accent); }
+        .logo-circle.green { background-color: var(--secondary); }
+        .logo-circle.blue { background-color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="display:flex; justify-content:center; align-items:center; margin-bottom:0.5rem;">
+            <div class="logo-container">
+                <div class="logo-circle red"></div>
+                <div class="logo-circle green"></div>
+                <div class="logo-circle blue"></div>
+            </div>
+            <h1 style="margin-bottom:0;">26년 잠시섬 미션 대시보드</h1>
+        </div>
+        <p>26.01~26.04 참여자들 기록(380건)을 바탕으로 한 시각적 데이터 분석 리포트</p>
+    </header>
+
+    <main class="dashboard-container">
+        <!-- Top Stats Overview -->
+        <div class="card full-width">
+            <h2>💡 데이터 개요</h2>
+            <div class="stats-container">
+                <div class="stat-card red">
+                    <h3>총 미션 작성 건수</h3>
+                    <div class="value">380건</div>
+                </div>
+                <div class="stat-card green">
+                    <h3>최다 언급 장소</h3>
+                    <div class="value">조커피랩</div>
+                </div>
+                <div class="stat-card blue">
+                    <h3>주요 감정 키워드</h3>
+                    <div class="value">따뜻함</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        <div class="card full-width" style="animation-delay: 0.2s;">
+            <h2>📍 잠시섬(강화도) 핫플레이스 TOP 5 지도</h2>
+            <p style="margin-bottom: 1rem; color: var(--text-light); font-size: 0.95rem;">방문자들이 가장 많이 남긴 주요 장소의 대략적인 위치와 언급 횟수입니다. 마커를 클릭해보세요.</p>
+            <div id="map"></div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="card" style="animation-delay: 0.4s;">
+            <h2>❤️ 사용자 감정 분포 (TOP 5)</h2>
+            <div class="chart-container">
+                <canvas id="feelingsChart"></canvas>
+            </div>
+            <div class="formula-note">
+                <span>※ 산출 공식: 비율(%) = </span>
+                <div class="fraction">
+                    <span class="numerator">해당 키워드 언급 건수</span>
+                    <span class="denominator">전체 분석 데이터 (380건)</span>
+                </div>
+                <span>&times; 100</span>
+            </div>
+        </div>
+
+        <div class="card" style="animation-delay: 0.6s;">
+            <h2>🏷️ 핵심 활동 키워드 (TOP 5)</h2>
+            <div class="chart-container">
+                <canvas id="keywordsChart"></canvas>
+            </div>
+            <div class="formula-note">
+                <span>※ 산출 공식: 비율(%) = </span>
+                <div class="fraction">
+                    <span class="numerator">해당 키워드 언급 건수</span>
+                    <span class="denominator">전체 분석 데이터 (380건)</span>
+                </div>
+                <span>&times; 100</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // --- 1. Map Initialization (Leaflet) ---
+        // Center the map around Ganghwa-eup & Restrict Bounds tightly
+        const bounds = [[37.60, 126.30], [37.82, 126.55]];
+        const map = L.map('map', {
+            maxBounds: bounds,
+            maxBoundsViscosity: 1.0,
+            minZoom: 12
+        }).setView([37.74, 126.46], 12);
+
+        // Add sleek OpenStreetMap tiles (CartoDB Positron for a clean look)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Location Data (Lat, Lng, Name, Count, Rank)
+        const locations = [
+            { name: "조커피랩", lat: 37.7431, lng: 126.4827, count: 12, rank: 1, desc: "잠시섬 대표 사랑방 (커피가 맛있는 로컬 명소)", addr: "인천 강화군 강화읍 남문안길 14", tags: ["커피맛집", "동네사랑방", "소통공간"] },
+            { name: "하루정식", lat: 37.7501, lng: 126.4832, count: 11, rank: 2, desc: "정갈한 한 끼 식사로 든든하게 배를 채울 수 있는 식당", addr: "인천 강화군 강화읍 북문길 29", tags: ["정갈한식사", "든든한끼", "높은만족도"] },
+            { name: "미네랄 온천", lat: 37.6886, lng: 126.3155, count: 10, rank: 3, desc: "석모도의 대표 온천, 몸과 마음을 녹이는 힐링 공간", addr: "인천 강화군 삼산면 삼산남로 865-17", tags: ["노천탕", "피로회복", "힐링명소"] },
+            { name: "국화저수지", lat: 37.7513, lng: 126.4665, count: 9, rank: 4, desc: "고요한 산책과 잔잔한 윤슬 감상을 위한 저수지 산책로", addr: "인천 강화군 강화읍 국화리", tags: ["물멍산책", "잔잔한윤슬", "고요한아침"] },
+            { name: "포도책방", lat: 37.7437, lng: 126.4825, count: 9, rank: 5, desc: "독서 및 인풋 힐링을 제공하는 고즈넉한 서점", addr: "인천 강화군 강화읍 남문안길 7", tags: ["인풋채우기", "독서모임", "고즈넉한서점"] }
+        ];
+
+        // Custom Marker Icon generator for ranks
+        const createNumberedIcon = (num) => {
+            const colors = ['#805AD5', '#D69E2E', '#38A169', '#3182CE', '#DD6B20'];
+            const color = colors[num - 1] || '#718096';
+            return L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div style="background-color:${color}; width:30px; height:30px; border-radius:50%; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold; border:2px solid white; box-shadow:0 2px 5px rgba(0,0,0,0.3);">${num}</div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+        };
+
+        // Add Markers
+        locations.forEach(loc => {
+            const icon = createNumberedIcon(loc.rank);
+            const marker = L.marker([loc.lat, loc.lng], { icon: icon }).addTo(map);
+            
+            // Show label permanently
+            marker.bindTooltip(`<b>${loc.rank}위. ${loc.name}</b>`, {
+                permanent: true, 
+                direction: 'bottom', 
+                className: 'map-label', 
+                offset: [0, 15]
+            });
+            
+            // Show detailed popup on click with tags
+            const tagsHtml = loc.tags.map(t => `<span class="tag-item">#${t}</span>`).join('');
+            const popupContent = `
+                <div style="padding: 5px; min-width: 200px;">
+                    <h3 style="color: var(--primary); margin-bottom:8px; font-size:1.15rem;">${loc.name}</h3>
+                    <div class="tag-container">
+                        ${tagsHtml}
+                    </div>
+                    <p style="font-size: 0.9em; margin-bottom:5px; line-height:1.4; color: #333;">${loc.desc}</p>
+                    <p style="font-size: 0.85em; color: #444; font-weight:600;">📍 ${loc.addr}</p>
+                </div>
+            `;
+            marker.bindPopup(popupContent, { className: `custom-popup popup-rank-${loc.rank}` });
+        });
+
+        // Add bounds to make sure all markers are visible
+        const group = new L.featureGroup(locations.map(l => L.marker([l.lat, l.lng])));
+        map.fitBounds(group.getBounds().pad(0.2));
+
+
+        // --- 2. Chart.js Initialization ---
+        Chart.register(ChartDataLabels);
+        
+        // Chart defaults for better aesthetics
+        Chart.defaults.font.family = "'Pretendard', sans-serif";
+        Chart.defaults.color = '#4A5568';
+        
+        // Feelings Donut Chart
+        const feelingsCtx = document.getElementById('feelingsChart').getContext('2d');
+        new Chart(feelingsCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['따뜻함/포근함', '행복/즐거움', '감사함', '힐링/편안함', '설렘/기대'],
+                datasets: [{
+                    data: [15.0, 10.5, 6.3, 5.5, 1.8],
+                    backgroundColor: [
+                        '#FC8181', // Red/Pink
+                        '#F6E05E', // Yellow
+                        '#68D391', // Green
+                        '#63B3ED', // Blue
+                        '#B794F4'  // Purple
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF',
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            padding: 20,
+                            font: { size: 13 }
+                        }
+                    },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'bold', size: 11 },
+                        formatter: (value) => value + '%'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ` ${context.label}: ${context.raw}%`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Keywords Bar Chart
+        const keywordsCtx = document.getElementById('keywordsChart').getContext('2d');
+        new Chart(keywordsCtx, {
+            type: 'bar',
+            data: {
+                labels: ['아침 루틴(물/차)', '도서/기록', '산책/러닝/등산', '영감/창작', '미션/프로그램'],
+                datasets: [{
+                    label: '언급 비율 (%)',
+                    data: [12.9, 12.4, 8.2, 7.6, 6.3],
+                    backgroundColor: '#5A67D8',
+                    borderRadius: 6,
+                    barPercentage: 0.6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y', // Horizontal bar chart
+                layout: {
+                    padding: {
+                        right: 45 // Prevent text truncation on the far right
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    datalabels: {
+                        color: '#4A5568',
+                        anchor: 'end',
+                        align: 'end',
+                        font: { weight: 'bold', size: 13 },
+                        formatter: (value) => value + '%'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ` ${context.raw}%`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: '#EDF2F7'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        }
+                    },
+                    y: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            font: { size: 13, weight: 600 }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
